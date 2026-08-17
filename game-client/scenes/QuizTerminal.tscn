@@ -1,0 +1,272 @@
+[gd_scene load_steps=2 format=3 uid="uid://d2p1s2u8y32xw"]
+
+[sub_resource type="GDScript" id="GDScript_quiz_terminal"]
+script/source = "extends Control
+
+var net_manager = null
+
+@onready var topic_input = $MainPanel/VBox/Body/LeftPanel/TopicInput
+@onready var query_button = $MainPanel/VBox/Body/LeftPanel/QueryButton
+@onready var output_display = $MainPanel/VBox/Body/LeftPanel/OutputDisplay
+
+@onready var code_input = $MainPanel/VBox/Body/RightPanel/CodeInput
+@onready var submit_button = $MainPanel/VBox/Body/RightPanel/SubmitButton
+@onready var sandbox_display = $MainPanel/VBox/Body/RightPanel/SandboxDisplay
+
+@onready var close_button = $MainPanel/VBox/Header/CloseButton
+
+func _ready() -> void:
+	# Instantiate our NetworkManager dynamically to make it self-contained
+	var NetworkManagerClass = load(\"res://scripts/NetworkManager.gd\")
+	net_manager = NetworkManagerClass.new()
+	add_child(net_manager)
+	
+	# Connect buttons
+	query_button.pressed.connect(_on_query_button_pressed)
+	submit_button.pressed.connect(_on_submit_button_pressed)
+	close_button.pressed.connect(_on_close_button_pressed)
+	
+	output_display.text = \"Ready to generate Socratic quiz...\"
+	sandbox_display.text = \"Ready to validate code...\"
+
+func _on_close_button_pressed() -> void:
+	print(\"Closing Quiz Terminal UI...\")
+	queue_free()
+
+func _on_query_button_pressed() -> void:
+	var query_text = topic_input.text.strip_edges()
+	if query_text.is_empty():
+		output_display.text = \"[color=red]Please enter a topic/query first.[/color]\"
+		return
+		
+	output_display.text = \"[color=cyan]Consulting Socratic agent... Please wait.[/color]\"
+	query_button.disabled = true
+	topic_input.editable = false
+	
+	net_manager.request_quiz(query_text, func(success: bool, data: Dictionary):
+		query_button.disabled = false
+		topic_input.editable = true
+		
+		if success:
+			# Format the output with bold and headers
+			output_display.text = data.get(\"quiz\", \"No quiz content returned.\")
+		else:
+			var err = data.get(\"error\", \"Unknown error occurred\")
+			output_display.text = \"[color=red]Failed to fetch quiz questions.\\nError: \" + err + \"[/color]\"
+	)
+
+func _on_submit_button_pressed() -> void:
+	var code_text = code_input.text
+	if code_text.strip_edges().is_empty():
+		sandbox_display.text = \"[color=red]Please write code to submit.[/color]\"
+		return
+		
+	# Simple default test cases for solution(a, b)
+	var test_cases = [
+		{\"inputs\": [2, 3], \"expected\": 5},
+		{\"inputs\": [10, -5], \"expected\": 5},
+		{\"inputs\": [0, 0], \"expected\": 0}
+	]
+	
+	sandbox_display.text = \"[color=cyan]Sending code to sandbox container...[/color]\"
+	submit_button.disabled = true
+	code_input.editable = false
+	
+	net_manager.submit_code(code_text, test_cases, func(success: bool, data: Dictionary):
+		submit_button.disabled = false
+		code_input.editable = true
+		
+		if success:
+			_render_sandbox_results(data)
+		else:
+			var err = data.get(\"error\", \"Sandbox connection failed\")
+			sandbox_display.text = \"[color=red]Execution failed.\\nError: \" + err + \"[/color]\"
+	)
+
+func _render_sandbox_results(data: Dictionary) -> void:
+	var passed = data.get(\"passed\", false)
+	var results = data.get(\"results\", [])
+	
+	var text = \"\"
+	if passed:
+		text += \"[color=green][b]ALL TEST CASES PASSED! 🎉[/b][/color]\\n\\n\"
+	else:
+		text += \"[color=red][b]SOME TEST CASES FAILED ❌[/b][/color]\\n\\n\"
+		
+	for i in range(results.size()):
+		var tc = results[i]
+		var tc_passed = tc.get(\"passed\", false)
+		var inputs = str(tc.get(\"inputs\", []))
+		var expected = str(tc.get(\"expected\", \"\"))
+		var actual = str(tc.get(\"output\", \"\"))
+		
+		var status = \"[color=green]PASS[/color]\" if tc_passed else \"[color=red]FAIL[/color]\"
+		text += \"[b]Test #%d[/b] (%s):\\n\" % [i + 1, status]
+		text += \"  Inputs: %s\\n\" % inputs
+		text += \"  Expected: %s\\n\" % expected
+		text += \"  Returned: %s\\n\" % actual
+		if tc.has(\"error\") and tc.get(\"error\") != null:
+			text += \"  [color=red]Error: %s[/color]\\n\" % str(tc.get(\"error\"))
+		text += \"\\n\"
+		
+	sandbox_display.text = text
+"
+
+[node name="QuizTerminal" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = SubResource("GDScript_quiz_terminal")
+
+[node name="OverlayBg" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.705882)
+
+[node name="MainPanel" type="PanelContainer" parent="."]
+custom_minimum_size = Vector2(1000, 560)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -500.0
+offset_top = -280.0
+offset_right = 500.0
+offset_bottom = 280.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="MainPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Header" type="HBoxContainer" parent="MainPanel/VBox"]
+custom_minimum_size = Vector2(0, 45)
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SpacerLeft" type="Control" parent="MainPanel/VBox/Header"]
+custom_minimum_size = Vector2(10, 0)
+layout_mode = 2
+
+[node name="Title" type="Label" parent="MainPanel/VBox/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.258824, 0.572549, 0.960784, 1)
+theme_override_font_sizes/font_size = 20
+text = "NeuralQuest Socratic Learning & Sandbox Terminal"
+vertical_alignment = 1
+
+[node name="CloseButton" type="Button" parent="MainPanel/VBox/Header"]
+custom_minimum_size = Vector2(40, 35)
+layout_mode = 2
+size_flags_vertical = 4
+text = "X"
+
+[node name="SpacerRight" type="Control" parent="MainPanel/VBox/Header"]
+custom_minimum_size = Vector2(10, 0)
+layout_mode = 2
+
+[node name="Separator" type="HSeparator" parent="MainPanel/VBox"]
+layout_mode = 2
+
+[node name="Body" type="HBoxContainer" parent="MainPanel/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 20
+
+[node name="LeftPanel" type="VBoxContainer" parent="MainPanel/VBox/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="SectionTitle" type="Label" parent="MainPanel/VBox/Body/LeftPanel"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.901961, 0.901961, 0.901961, 1)
+theme_override_font_sizes/font_size = 16
+text = "Socratic RAG Quiz Generator"
+
+[node name="TopicInput" type="LineEdit" parent="MainPanel/VBox/Body/LeftPanel"]
+custom_minimum_size = Vector2(0, 35)
+layout_mode = 2
+text = "Generate a quiz about Stacks and Queues."
+placeholder_text = "Enter query (e.g. Generate a quiz about Binary Search Trees...)"
+
+[node name="QueryButton" type="Button" parent="MainPanel/VBox/Body/LeftPanel"]
+custom_minimum_size = Vector2(0, 35)
+layout_mode = 2
+text = "Submit Query to Socratic Agent"
+
+[node name="OutputLabel" type="Label" parent="MainPanel/VBox/Body/LeftPanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Socratic Feedback & Questions:"
+
+[node name="OutputDisplay" type="RichTextLabel" parent="MainPanel/VBox/Body/LeftPanel"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/normal_font_size = 13
+bbcode_enabled = true
+text = "Ready to generate Socratic quiz..."
+
+[node name="Separator" type="VSeparator" parent="MainPanel/VBox/Body"]
+layout_mode = 2
+
+[node name="RightPanel" type="VBoxContainer" parent="MainPanel/VBox/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="SectionTitle" type="Label" parent="MainPanel/VBox/Body/RightPanel"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.901961, 0.901961, 0.901961, 1)
+theme_override_font_sizes/font_size = 16
+text = "Secure Code execution Sandbox"
+
+[node name="Instruction" type="Label" parent="MainPanel/VBox/Body/RightPanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Write a python function named 'solution' that passes the expected test cases."
+
+[node name="CodeInput" type="CodeEdit" parent="MainPanel/VBox/Body/RightPanel"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 13
+text = "def solution(a, b):
+	# Write your solution here
+	return a + b
+"
+placeholder_text = "def solution(a, b):"
+gutters_draw_line_numbers = true
+indent_use_spaces = true
+indent_automatic = true
+
+[node name="SubmitButton" type="Button" parent="MainPanel/VBox/Body/RightPanel"]
+custom_minimum_size = Vector2(0, 35)
+layout_mode = 2
+text = "Submit Solution to Sandbox"
+
+[node name="OutputLabel" type="Label" parent="MainPanel/VBox/Body/RightPanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Test Case Verifier Output:"
+
+[node name="SandboxDisplay" type="RichTextLabel" parent="MainPanel/VBox/Body/RightPanel"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/normal_font_size = 13
+bbcode_enabled = true
+text = "Ready to validate code..."
+
+[node name="SpacerBottom" type="Control" parent="MainPanel/VBox"]
+custom_minimum_size = Vector2(0, 5)
+layout_mode = 2

@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+venv/
+.venv/
+env/
+
+# Databases & Models
+chroma_db/
+models/
+*.gguf
+
+# Godot Game Engine Project
+game-client/
+.godot/
+.import/
+
+# System & IDEs
+.git
+.gitignore
+.dockerignore
+.vscode/
+.idea/
+README.md
+
+# Sandbox temp files
+sandbox/temp_*.py
+sandbox/output_*.json

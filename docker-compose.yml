@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: neuralquest_backend
+    ports:
+      - "8000:8000"
+    environment:
+      - CHROMA_HOST=chroma
+      - CHROMA_PORT=8000
+      - OLLAMA_HOST=http://ollama:11434
+      - ENV=production
+    volumes:
+      - ./backend/syllabus_data:/app/syllabus_data
+      # Share the docker socket to run sandbox containers if necessary, 
+      # or mount sandbox script directory. We will keep sandbox as a sub-process
+      # inside this backend for simple execution, or run sandbox validator directly.
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      - chroma
+      - ollama
+    restart: unless-stopped
+
+  chroma:
+    image: chromadb/chroma:latest
+    container_name: neuralquest_chromadb
+    ports:
+      - "8001:8000"
+    environment:
+      - IS_PERSISTENT=TRUE
+      - PERSIST_DIRECTORY=/chroma/chroma
+    volumes:
+      - chroma-data:/chroma/chroma
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: neuralquest_ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  chroma-data:
+  ollama-data:

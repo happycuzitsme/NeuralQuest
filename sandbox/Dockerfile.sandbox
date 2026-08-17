@@ -1,0 +1,22 @@
+FROM python:3.11-alpine
+
+# Set environment variables for security and speed
+ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# Create a non-privileged sandbox user for secure execution isolation
+RUN addgroup -S sandboxgroup && adduser -S sandboxuser -G sandboxgroup
+
+# Copy validator script
+COPY validator.py /app/
+
+# Set ownership and permissions
+RUN chown -R sandboxuser:sandboxgroup /app
+
+# Switch to the non-privileged user
+USER sandboxuser
+
+# Default command expects JSON payload via stdin
+CMD ["python", "validator.py"]

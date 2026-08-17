@@ -1,0 +1,119 @@
+[gd_scene load_steps=6 format=3 uid="uid://cx6e53k4d5y32"]
+
+[ext_resource type="Script" path="res://scripts/PlayerController.gd" id="1_player"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_player"]
+size = Vector2(40, 40)
+
+[sub_resource type="GDScript" id="GDScript_terminal"]
+script/source = "extends Area2D
+
+func _ready() -> void:
+	add_to_group(\"quiz_terminals\")
+
+func open_interface() -> void:
+	print(\"Terminal Area2D: Instantiating Quiz Terminal UI...\")
+	# Check if UI is already open
+	if get_tree().current_scene.has_node(\"QuizTerminalUI\"):
+		return
+		
+	var quiz_ui = load(\"res://scenes/QuizTerminal.tscn\").instantiate()
+	quiz_ui.name = \"QuizTerminalUI\"
+	get_tree().current_scene.add_child(quiz_ui)
+"
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_terminal"]
+size = Vector2(80, 80)
+
+[sub_resource type="PlaceholderTexture2D" id="PlaceholderTexture2D_bg"]
+size = Vector2(1152, 648)
+
+[node name="CampusWorld" type="Node2D"]
+
+[node name="Background" type="Sprite2D" parent="."]
+modulate = Color(0.121569, 0.141176, 0.176471, 1)
+position = Vector2(576, 324)
+texture = SubResource("PlaceholderTexture2D_bg")
+
+[node name="GroundDetails" type="Label" parent="Background"]
+offset_left = -500.0
+offset_top = -250.0
+offset_right = -100.0
+offset_bottom = -200.0
+theme_override_colors/font_color = Color(1, 1, 1, 0.15)
+theme_override_font_sizes/font_size = 24
+text = "CS DEPARTMENT CAMPUS"
+
+[node name="InstructionLabel" type="Label" parent="."]
+offset_left = 50.0
+offset_top = 580.0
+offset_right = 1102.0
+offset_bottom = 620.0
+theme_override_colors/font_color = Color(0.682353, 0.72549, 0.780392, 0.7)
+theme_override_font_sizes/font_size = 18
+text = "Use WASD/Arrow keys to move. Walk to the blue terminal and press Space/Enter to access Socratic Quiz."
+horizontal_alignment = 1
+
+[node name="QuizTerminal" type="Area2D" parent="."]
+position = Vector2(576, 150)
+script = SubResource("GDScript_terminal")
+
+[node name="ColorRect" type="ColorRect" parent="QuizTerminal"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -30.0
+offset_top = -30.0
+offset_right = 30.0
+offset_bottom = 30.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.14902, 0.447059, 0.811765, 1)
+
+[node name="Label" type="Label" parent="QuizTerminal/ColorRect"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 12
+text = "QUIZ
+TERMINAL"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="QuizTerminal"]
+shape = SubResource("RectangleShape2D_terminal")
+debug_color = Color(0, 0.6, 0.701961, 0.419608)
+
+[node name="Player" type="CharacterBody2D" parent="."]
+position = Vector2(576, 450)
+script = ExtResource("1_player")
+
+[node name="ColorRect" type="ColorRect" parent="Player"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 20.0
+offset_bottom = 20.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.2, 0.8, 0.2, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Player"]
+shape = SubResource("RectangleShape2D_player")
+
+[node name="InteractionArea" type="Area2D" parent="Player"]
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Player/InteractionArea"]
+shape = SubResource("RectangleShape2D_player")
+
+[connection signal="area_entered" from="Player/InteractionArea" to="Player" method="_on_interaction_area_entered"]
+[connection signal="area_exited" from="Player/InteractionArea" to="Player" method="_on_interaction_area_exited"]
